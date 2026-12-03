@@ -70,9 +70,9 @@ connection.on('initActivity', function(data) {
     }
     var config = {};
 
-    // Build config map: each inArgument is { _key, _type, _value, <name>: "<string value>" }
+    // Build config map: each inArgument is { name_, type_, value_, <name>: "<string value>" }
     $.each(inArgs, function(i, arg) {
-        config[arg._key] = arg._value;
+        config[arg.name_] = arg.value_;
     });
 
     // 1. Restore Channel
@@ -168,13 +168,13 @@ function callSample() {
     });
 }
 
-// An inArgument is { _key, _type, _value } (underscored so they cannot overlap a JSON-originated name) plus a "<argument name>": "<string value>" key that Journey Builder validates;
+// An inArgument is { name_, type_, value_ } (underscored so they cannot overlap a JSON-originated name) plus a "<argument name>": "<string value>" key that Journey Builder validates;
 // lists (images, buttons) are stringified in that extra key
 function buildArgument(key, type, value) {
     var result = {
-        "_key": key,
-        "_type": type,
-        "_value": value
+        "name_": key,
+        "type_": type,
+        "value_": value
     };
     result[key] = (typeof value === 'string') ? value : JSON.stringify(value);
     return result;
@@ -185,7 +185,7 @@ function buildSchema(inArgs) {
     var schemaIn = [];
     $.each(inArgs, function(i, arg) {
         var entry = {};
-        entry[arg._key] = { dataType: 'Text', isNullable: true, direction: 'In', readOnly: false, access: 'Hidden' };
+        entry[arg.name_] = { dataType: 'Text', isNullable: true, direction: 'In', readOnly: false, access: 'Hidden' };
         schemaIn.push(entry);
     });
     return {
@@ -588,7 +588,7 @@ function save() {
     // An entry field of the same name wins.
     var used = getUsedPlaceholders();
     var taken = {};
-    $.each(inArgs, function(i, a) { taken[a._key] = true; });
+    $.each(inArgs, function(i, a) { taken[a.name_] = true; });
     $.each(getNodeVariables(), function(i, v) {
         if (taken[v.name] || !used[v.name]) return;
         taken[v.name] = true;
