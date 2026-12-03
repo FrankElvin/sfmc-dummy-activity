@@ -457,8 +457,8 @@ function getNodeVariables() {
     $.each(schemaFields, function(i, field) {
         var key = field.key || field.name || '';
         var m = /^Interaction\.([^.]+)\.(.+)$/.exec(key);
-        // outText1..3 / outNumber1..2 / outDate1 are the node's generic slots, not JSON fields
-        if (m && flattenerNodes[m[1]] !== undefined && !/^out(Text|Number|Date)\d+$/i.test(m[2])) {
+        // outText1..3 / outNumber1..2 / outDate1 / outFound are the node's generic slots, not JSON fields
+        if (m && flattenerNodes[m[1]] !== undefined && !/^out(Text|Number|Date)\d+$|^outFound$/i.test(m[2])) {
             vars.push({ activityKey: m[1], node: flattenerNodes[m[1]], key: key, name: m[2] });
         }
     });
