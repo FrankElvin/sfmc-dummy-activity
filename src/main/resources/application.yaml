@@ -6,6 +6,7 @@ spring:
 app:
   url:
     execute: "${EXECUTION_URL}"
+    localhost: "${LOCALHOST_ACTIVITY}"
   security:
     oauth:
       # add security to the generated config.json

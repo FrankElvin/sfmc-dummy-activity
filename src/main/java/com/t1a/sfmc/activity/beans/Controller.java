@@ -37,6 +37,12 @@ public class Controller {
     public Map<String, Object> getConfig() {
         log.info("/config.json method executed");
         String baseUrl = ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
+        String executeUrl = urlConfig.getExecute();
+        if (urlConfig.isLocalhost()) {
+            log.warn("Deploying as localhost activity");
+            baseUrl = "https://localhost:8080";
+            executeUrl = "https://localhost:8080/execute";
+        }
         log.info("Calculated base url: {}", baseUrl);
 
 
@@ -59,7 +65,7 @@ public class Controller {
                         )
                 ),
                 "arguments", Map.of(
-                        "execute", service.buildExecuteArgument(urlConfig.getExecute())
+                        "execute", service.buildExecuteArgument(executeUrl)
                 ),
                 "configurationArguments", Map.of(
                         "save", Map.of("url", baseUrl + "/save", "verb", "POST"),

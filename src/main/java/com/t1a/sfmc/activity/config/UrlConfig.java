@@ -10,5 +10,6 @@ import org.springframework.context.annotation.Configuration;
 public class UrlConfig {
 
     private String execute;
+    private boolean localhost;
 
 }
