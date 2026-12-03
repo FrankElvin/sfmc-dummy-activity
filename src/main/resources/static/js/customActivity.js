@@ -6,6 +6,7 @@ var mobileNumberBinding = ""; // {{Event.xxx."fieldName"}} expression from journ
 var tokens = {};
 var endpoints = {};
 var sampleRequested = false;
+var flattenerNodes = {};   // activity key -> name of every JSON Flattener node in the journey
 var activityName = ""; // Name assigned to this activity instance on the journey canvas
 
 // State Tracking
@@ -37,6 +38,15 @@ connection.on('requestedInteraction', function(interaction) {
     journeyMeta.journeyName = interaction.name;
     journeyMeta.journeyVersion = interaction.version;
     journeyMeta.journeyKey = interaction.key;
+
+    flattenerNodes = {};
+    $.each(interaction.activities || [], function(i, a) {
+        var inArgs = ((a.arguments || {}).execute || {}).inArguments || [];
+        var isFlattener = inArgs.some(function(x) { return x && x.mappings !== undefined && x.resultsDeKey !== undefined; });
+        if (isFlattener) flattenerNodes[a.key] = a.name || a.key;
+    });
+    renderFields(schemaFields);
+    if (currentStep === 2) validateStep2();
 
     var defaults = interaction.defaults;
     if (defaults && defaults.mobileNumber && defaults.mobileNumber.length > 0) {
@@ -218,6 +228,8 @@ function getTemplateError(text) {
             var name = field.name || field.key;
             if (!name.startsWith('_') && !name.startsWith('Interaction.')) validNames.push(name);
         });
+
+        $.each(getNodeVariables(), function(i, v) { validNames.push(v.name); });
 
         var re = /\[\[(\w+)\]\]/g, match, unknown = [];
         while ((match = re.exec(text)) !== null) {
@@ -418,6 +430,19 @@ function renderMobilePhoneInfo() {
     }
 }
 
+// Output variables of upstream JSON Flattener nodes: [{ node, key, name }], key = Interaction.<activityKey>.<name>
+function getNodeVariables() {
+    var vars = [];
+    $.each(schemaFields, function(i, field) {
+        var key = field.key || field.name || '';
+        var m = /^Interaction\.([^.]+)\.(.+)$/.exec(key);
+        if (m && flattenerNodes[m[1]] !== undefined) {
+            vars.push({ activityKey: m[1], node: flattenerNodes[m[1]], key: key, name: m[2] });
+        }
+    });
+    return vars;
+}
+
 function renderFields(fields) {
     var $list = $('#field-list');
     $list.empty();
@@ -432,6 +457,20 @@ function renderFields(fields) {
             insertAtCursor(fieldName);
         });
         $list.append($chip);
+    });
+
+    var groups = {};
+    var order = [];
+    $.each(getNodeVariables(), function(i, v) {
+        if (!groups[v.activityKey]) { groups[v.activityKey] = []; order.push(v.activityKey); }
+        groups[v.activityKey].push(v);
+    });
+    $.each(order, function(i, k) {
+        $list.append($('<div class="slds-text-heading_small slds-m-top_medium slds-m-bottom_small"></div>')
+            .text(flattenerNodes[k] + ' - output variables'));
+        $.each(groups[k], function(j, v) {
+            $list.append($('<div class="field-chip"></div>').text(v.name).click(function() { insertAtCursor(v.name); }));
+        });
     });
 }
 
@@ -510,6 +549,16 @@ function save() {
         var name = field.name || field.key;
         if (name.startsWith('_') || name.startsWith('Interaction.')) return;
         inArgs.push(buildArgument(name, "plain", "{{" + field.key + "}}"));
+    });
+
+    // 4b. Output variables of JSON Flattener nodes, so [[variable]] in a template resolves per contact.
+    // An entry field of the same name wins.
+    var taken = {};
+    $.each(inArgs, function(i, a) { taken[a.name] = true; });
+    $.each(getNodeVariables(), function(i, v) {
+        if (taken[v.name]) return;
+        taken[v.name] = true;
+        inArgs.push(buildArgument(v.name, "plain", "{{" + v.key + "}}"));
     });
 
     // 5. Phone number from journey defaults
