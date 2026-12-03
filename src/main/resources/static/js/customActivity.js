@@ -70,9 +70,9 @@ connection.on('initActivity', function(data) {
     }
     var config = {};
 
-    // Build config map: each inArgument is { name, type, value }
+    // Build config map: each inArgument is { _key, _type, _value, <name>: "<string value>" }
     $.each(inArgs, function(i, arg) {
-        config[arg.name] = arg.value;
+        config[arg._key] = arg._value;
     });
 
     // 1. Restore Channel
@@ -168,13 +168,34 @@ function callSample() {
     });
 }
 
+// An inArgument is { _key, _type, _value } (underscored so they cannot overlap a JSON-originated name) plus a "<argument name>": "<string value>" key that Journey Builder validates;
+// lists (images, buttons) are stringified in that extra key
 function buildArgument(key, type, value) {
     var result = {
-        "name": key,
-        "type": type,
-        "value": value
+        "_key": key,
+        "_type": type,
+        "_value": value
     };
+    result[key] = (typeof value === 'string') ? value : JSON.stringify(value);
     return result;
+}
+
+// payload.schema: Journey Builder needs every inArgument declared here, otherwise the activity fails validation
+function buildSchema(inArgs) {
+    var schemaIn = [];
+    $.each(inArgs, function(i, arg) {
+        var entry = {};
+        entry[arg._key] = { dataType: 'Text', isNullable: true, direction: 'In', readOnly: false, access: 'Hidden' };
+        schemaIn.push(entry);
+    });
+    return {
+        arguments: {
+            execute: {
+                inArguments: schemaIn,
+                outArguments: [{ status: { dataType: 'Text', isNullable: true, direction: 'Out', readOnly: false, access: 'Visible' } }]
+            }
+        }
+    };
 }
 
 function goToStep(step) {
@@ -567,7 +588,7 @@ function save() {
     // An entry field of the same name wins.
     var used = getUsedPlaceholders();
     var taken = {};
-    $.each(inArgs, function(i, a) { taken[a.name] = true; });
+    $.each(inArgs, function(i, a) { taken[a._key] = true; });
     $.each(getNodeVariables(), function(i, v) {
         if (taken[v.name] || !used[v.name]) return;
         taken[v.name] = true;
@@ -590,6 +611,7 @@ function save() {
     if (!payload['arguments'].execute) payload['arguments'].execute = {};
 
     payload['arguments'].execute.inArguments = inArgs;
+    payload['schema'] = buildSchema(inArgs);
     payload['metaData'].isConfigured = true;
 
     console.log("Saving data. Payload after: ", JSON.stringify(payload, null, 2));
