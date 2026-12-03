@@ -70,9 +70,9 @@ connection.on('initActivity', function(data) {
     }
     var config = {};
 
-    // Build config map: each inArgument is { name_, type_, value_, <name>: "<string value>" }
+    // Build config map: each inArgument is { name_, type_, <name>: "<string value>" }
     $.each(inArgs, function(i, arg) {
-        config[arg.name_] = arg.value_;
+        config[arg.name_] = arg[arg.name_];
     });
 
     // 1. Restore Channel
@@ -168,13 +168,13 @@ function callSample() {
     });
 }
 
-// An inArgument is { name_, type_, value_ } (underscored so they cannot overlap a JSON-originated name) plus a "<argument name>": "<string value>" key that Journey Builder validates;
-// lists (images, buttons) are stringified in that extra key
+// An inArgument is { name_, type_, <argument name>: "<string value>" }: one substituted attribute per inArgument,
+// since Journey Builder does not substitute several in one. name_/type_ carry a trailing underscore so they
+// cannot overlap a JSON-originated name; lists (images, buttons) are stored as JSON strings
 function buildArgument(key, type, value) {
     var result = {
         "name_": key,
-        "type_": type,
-        "value_": value
+        "type_": type
     };
     result[key] = (typeof value === 'string') ? value : JSON.stringify(value);
     return result;
