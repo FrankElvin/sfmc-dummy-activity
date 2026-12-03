@@ -39,7 +39,7 @@ public class Controller {
         String baseUrl = ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
         String executeUrl = urlConfig.getExecute();
         if (urlConfig.isLocalhost()) {
-            log.warn("Deploying as localhost activity");
+            log.warn("Returning config for the localhost activity");
             baseUrl = "https://localhost:8080";
             executeUrl = "https://localhost:8080/execute";
         }
