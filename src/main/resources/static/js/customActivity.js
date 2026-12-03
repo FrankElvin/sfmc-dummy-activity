@@ -436,11 +436,22 @@ function getNodeVariables() {
     $.each(schemaFields, function(i, field) {
         var key = field.key || field.name || '';
         var m = /^Interaction\.([^.]+)\.(.+)$/.exec(key);
-        if (m && flattenerNodes[m[1]] !== undefined) {
+        // outText1..3 / outNumber1..2 / outDate1 are the node's generic slots, not JSON fields
+        if (m && flattenerNodes[m[1]] !== undefined && !/^out(Text|Number|Date)\d+$/i.test(m[2])) {
             vars.push({ activityKey: m[1], node: flattenerNodes[m[1]], key: key, name: m[2] });
         }
     });
     return vars;
+}
+
+// Every [[name]] used in any template, title or button text
+function getUsedPlaceholders() {
+    var texts = $('#msg-template, #viber-msg-template, #msg-title-am, #msg-title-en, #msg-template-am, #msg-template-en, .btn-title, .btn-url')
+        .map(function() { return $(this).val(); }).get().join('\n');
+    var used = {};
+    var re = /\[\[(\w+)\]\]/g, m;
+    while ((m = re.exec(texts)) !== null) used[m[1]] = true;
+    return used;
 }
 
 function renderFields(fields) {
@@ -552,11 +563,13 @@ function save() {
     });
 
     // 4b. Output variables of JSON Flattener nodes, so [[variable]] in a template resolves per contact.
+    // Only variables actually used in a template are sent, to keep the /execute payload small.
     // An entry field of the same name wins.
+    var used = getUsedPlaceholders();
     var taken = {};
     $.each(inArgs, function(i, a) { taken[a.name] = true; });
     $.each(getNodeVariables(), function(i, v) {
-        if (taken[v.name]) return;
+        if (taken[v.name] || !used[v.name]) return;
         taken[v.name] = true;
         inArgs.push(buildArgument(v.name, "plain", "{{" + v.key + "}}"));
     });
